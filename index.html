@@ -1140,6 +1140,14 @@ hd.setAttribute("aria-pressed", String(hideDone));
 hd.addEventListener("click", () => { hideDone = !hideDone; store.set("hideDone", hideDone); hd.setAttribute("aria-pressed", String(hideDone)); render(); });
 document.addEventListener("focusout", (e) => { if (e.target.closest && e.target.closest("#groups")) setTimeout(render, 0); });
 document.addEventListener("click", (e) => { if (armedCat && !e.target.closest(".gdel")) { armedCat = null; render(); } });
+// 모바일에선 빈 공간을 눌러도 입력칸에서 포커스가 안 빠져 blur로 하는 저장이 안 된다 —
+// 고치던 칸(제목·하위 항목 글, 날짜 칸) 밖을 누르면 손수 blur시켜 저장을 일으킨다
+document.addEventListener("pointerdown", (e) => {
+  const edit = document.activeElement;
+  if (!edit || !edit.matches || !edit.matches(".text, .datetxt")) return;
+  if (e.target === edit || (e.target.closest && e.target.closest(".dateedit") === edit.closest(".dateedit"))) return;
+  edit.blur();
+}, true);
 
 function reorderFrom(container) {
   // 끌 수 있는 건 할 일 있는 분류뿐이라, 그 자리끼리만 순서를 바꾸고 빈 분류 자리는 그대로 둔다
