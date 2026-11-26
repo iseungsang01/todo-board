@@ -1102,12 +1102,12 @@ function render() {
   const byCat = new Map(cats.map(c => [c, []]));
   const none = [];
   for (const t of shown) { const c = catOf(t); (c === NONE ? none : byCat.get(c)).push(t); }
-  // 할 일이 남지 않은 분류는 위쪽 3칸 격자에 작게 몰아 둔다
+  // 할 일이 아예 없는 분류만 위쪽 3칸 격자에 작게 몰아 둔다 (다 완료된 분류는 보통 카드로 그대로 둠)
   const minis = query ? null : el("div", { class: "minis" });
   const cards = [];
   for (const [c, items] of byCat) {
     if (query && !items.length) continue;
-    if (minis && !items.some(t => !t.done)) { minis.append(groupView(c, c, items, { movable: true, mini: true })); continue; }
+    if (minis && !items.length) { minis.append(groupView(c, c, items, { movable: true, mini: true })); continue; }
     cards.push(groupView(c, c, items, { movable: !query }));
   }
   if (none.length) cards.push(groupView(NONE, NONE, none, {}));
