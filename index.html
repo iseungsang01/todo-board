@@ -195,9 +195,8 @@ button.dot { cursor: pointer; }
 .gdim { padding: 2px 6px; font-size: 13px; border: 0; background: transparent; color: var(--muted); line-height: 1; }
 .gdim.on { opacity: 1 !important; color: var(--accent); }
 /* 집중 안 하는 분류: 몸통만 흐리고 반투명하게. 요약줄은 또렷해서 흐림을 켜고 끌 수 있다.
-   마우스를 올리거나 펼치면(열면) 잠깐 또렷하게 보여 안을 들여다볼 수 있다. */
-details.group.dim > .gbody { filter: blur(3px); opacity: .5; transition: filter .15s, opacity .15s; }
-details.group.dim[open] > .gbody,
+   마우스를 올리거나(hover) 안을 누르면(focus) 잠깐 또렷하게 보여 들여다볼 수 있다. */
+details.group.dim > .gbody { filter: blur(3px); opacity: .45; transition: filter .15s, opacity .15s; }
 details.group.dim:hover > .gbody,
 details.group.dim:focus-within > .gbody { filter: none; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { details.group.dim > .gbody { transition: none; } }
