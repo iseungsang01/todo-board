@@ -167,6 +167,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .minis .gname { white-space: normal; word-break: keep-all; line-height: 1.3; min-width: 0; } /* 칸이 좁으면 낱말 단위로 줄을 바꿔서라도 다 보인다 */
 .minis .gnext { display: none; }
 .minis :is(.gren, .gdel) { padding: 2px 4px; flex: none; }
+.minis .gdim { display: none; } /* 빈 분류 작은 칸엔 흐리게 버튼을 두지 않는다 (흐릴 내용이 없다) */
 /* 좁은 칸이라 ▾·✎·×는 칸을 누르거나 올렸을 때만 자리를 차지하게 */
 .minis .caret, .minis summary:not(:hover):not(:focus-within) :is(.gren, .gdel:not(.armed)) { display: none; }
 @media (max-width: 520px) {
@@ -191,12 +192,21 @@ button.dot { cursor: pointer; }
 .gnext { margin-left: auto; }
 .gdel { padding: 2px 8px; font-size: 15px; border: 0; background: transparent; color: var(--muted); }
 .gren { padding: 2px 6px; font-size: 13px; border: 0; background: transparent; color: var(--muted); }
+.gdim { padding: 2px 6px; font-size: 13px; border: 0; background: transparent; color: var(--muted); line-height: 1; }
+.gdim.on { opacity: 1 !important; color: var(--accent); }
+/* 집중 안 하는 분류: 몸통만 흐리고 반투명하게. 요약줄은 또렷해서 흐림을 켜고 끌 수 있다.
+   마우스를 올리거나 펼치면(열면) 잠깐 또렷하게 보여 안을 들여다볼 수 있다. */
+details.group.dim > .gbody { filter: blur(3px); opacity: .5; transition: filter .15s, opacity .15s; }
+details.group.dim[open] > .gbody,
+details.group.dim:hover > .gbody,
+details.group.dim:focus-within > .gbody { filter: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { details.group.dim > .gbody { transition: none; } }
 .gname-edit { font: inherit; font-weight: 700; color: var(--fg); background: var(--bg); border: 1px solid var(--c, var(--accent)); border-radius: 6px; padding: 1px 8px; width: 9em; min-width: 0; }
 /* 손잡이·이름 바꾸기·삭제는 평소엔 흐리게, 마우스가 있으면 올렸을 때만 보이게 */
-.handle, .gren, .gdel:not(.armed) { opacity: .35; transition: opacity .15s; }
+.handle, .gren, .gdim, .gdel:not(.armed) { opacity: .35; transition: opacity .15s; }
 @media (hover: hover) {
-  .handle, .gren, .gdel:not(.armed) { opacity: 0; }
-  summary:hover :is(.handle, .gren, .gdel), summary:focus-within :is(.handle, .gren, .gdel) { opacity: 1; }
+  .handle, .gren, .gdim, .gdel:not(.armed) { opacity: 0; }
+  summary:hover :is(.handle, .gren, .gdim, .gdel), summary:focus-within :is(.handle, .gren, .gdim, .gdel) { opacity: 1; }
 }
 .gdel.armed { font-size: 12px; }
 .gdel.armed { background: var(--late); color: var(--surface); border-radius: 6px; }
@@ -402,6 +412,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 let closed = new Set(store.get("closedGroups", []));
+let dimmed = new Set(store.get("dimmedGroups", [])); // 지금 집중 안 하는 분류 — 흐리게 그린다
 let hideDone = store.get("hideDone", false);
 
 /* ---------- 저장소: Supabase todo_board_docs 표 ----------
@@ -631,6 +642,12 @@ function cycleColor(name) {
   const next = PALETTE[(PALETTE.indexOf(colorOf(name)) + 1) % PALETTE.length];
   saveCats(cats, { ...catColors, [name]: next });
 }
+// 지금 집중 안 하는 분류를 흐리게 켜고 끈다 (급한 일은 위 묶음에 그대로 선명하게 뜬다)
+function toggleDim(name) {
+  if (dimmed.has(name)) dimmed.delete(name); else dimmed.add(name);
+  store.set("dimmedGroups", [...dimmed]);
+  render();
+}
 async function addCat(name) {
   name = name.trim().replace(/\s+/g, " ");
   addingCat = false;
@@ -650,6 +667,7 @@ async function renameCat(from, to) {
   if (!to || to === from || to === NONE || cats.includes(to)) { render(); return; }
   const colors = { ...catColors, [to]: colorOf(from) };
   if (closed.delete(from)) { closed.add(to); store.set("closedGroups", [...closed]); }
+  if (dimmed.delete(from)) { dimmed.add(to); store.set("dimmedGroups", [...dimmed]); }
   await saveCats(cats.map(c => c === from ? to : c), colors);
   for (const t of tasks.filter(t => t.cat === from)) await patch(t, { cat: to });
   render();
@@ -672,6 +690,7 @@ function renameBox(name) {
 async function deleteCat(name) {
   if (armedCat !== name) { armedCat = name; render(); return; }
   armedCat = null;
+  if (dimmed.delete(name)) store.set("dimmedGroups", [...dimmed]);
   await saveCats(cats.filter(c => c !== name));
   for (const t of tasks.filter(t => t.cat === name)) await patch(t, { cat: "" });
 }
@@ -1048,7 +1067,7 @@ function groupView(name, label, items, opts) {
   const total = items.length, doneCount = items.filter(t => t.done).length;
   const next = open.find(t => t.due);
   const n = next ? daysLeft(next.due) : null;
-  const d = el("details", { class: "group" + (opts.focus ? " focus" : ""), style: opts.focus ? null : cstyle(name),
+  const d = el("details", { class: "group" + (opts.focus ? " focus" : "") + (opts.movable && dimmed.has(name) ? " dim" : ""), style: opts.focus ? null : cstyle(name),
     "data-cat": opts.movable && !opts.mini ? name : null, open: (query || !closed.has(name)) ? "" : false });
   d.addEventListener("toggle", () => {
     if (query) return;
@@ -1071,6 +1090,10 @@ function groupView(name, label, items, opts) {
     next && !opts.focus ? el("span", { class: "dday gnext " + ddayClass(n) }, ddayLabel(n)) : el("span", { class: "gnext" }),
     opts.movable && renamingCat !== name ? el("button", { type: "button", class: "gren", title: "분류 이름 바꾸기", "aria-label": name + " 이름 바꾸기",
       onclick: (e) => { e.preventDefault(); e.stopPropagation(); renamingCat = name; render(); } }, "✎") : null,
+    opts.movable ? el("button", { type: "button", class: "gdim" + (dimmed.has(name) ? " on" : ""),
+      title: dimmed.has(name) ? "다시 또렷하게 (급한 일은 위에 그대로 뜹니다)" : "지금 집중 안 함 — 흐리게 (급한 일은 위에 그대로 뜹니다)",
+      "aria-label": name + (dimmed.has(name) ? " 또렷하게 보기" : " 흐리게 하기"), "aria-pressed": String(dimmed.has(name)),
+      onclick: (e) => { e.preventDefault(); e.stopPropagation(); toggleDim(name); } }, dimmed.has(name) ? "◑" : "◐") : null,
     opts.movable ? el("button", { type: "button", class: "gdel" + (armedCat === name ? " armed" : ""),
       title: "분류 지우기 (할 일은 미분류로 옮겨짐)",
       onclick: (e) => { e.preventDefault(); e.stopPropagation(); deleteCat(name); } },
